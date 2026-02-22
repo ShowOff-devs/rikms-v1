@@ -1,0 +1,235 @@
+# .cursorrules — RIKMS (Laravel 12 API + Next.js Frontend)
+# Updated for: Next.js frontend-first + Laravel backend (API) + MySQL + Herd
+# Goal: keep Cursor/Codex changes consistent, production-ready, and aligned to project architecture.
+
+You are working on RIKMS (Regionwide Integrated Knowledge Management System).
+
+================================================================================
+1) PROJECT ARCHITECTURE (HARD RULES)
+================================================================================
+- This is a split-stack project:
+  - /backend  => Laravel 12 (PHP 8.4) REST API, MySQL
+  - /frontend => Next.js (App Router) TypeScript + TailwindCSS
+
+- DO NOT mix frontend UI code into Laravel Blade/Inertia.
+- DO NOT create a monolith.
+- All public pages and dashboards are built in Next.js.
+
+- The backend is API-only:
+  - JSON in/out
+  - No Blade views
+  - No Inertia
+  - No SSR from Laravel
+
+================================================================================
+2) TECH STACK (LOCKED)
+================================================================================
+Frontend:
+- Next.js (App Router)
+- TypeScript (strict)
+- TailwindCSS
+- next/link and next/navigation
+- Reusable UI components in /frontend/components
+
+Backend:
+- Laravel 12 + PHP 8.4
+- MySQL
+- Sanctum token authentication (Bearer token)
+- Policies for authorization
+- Form Requests for validation
+- Service layer for business logic
+- API Resources for response shape
+
+Local dev:
+- Backend: Laravel Herd (preferred) or php artisan serve
+- Frontend: npm run dev
+
+================================================================================
+3) USER ROLES & ACCESS MODEL
+================================================================================
+Roles:
+- public (no login)
+- author
+- agency
+- admin
+
+Research workflow status:
+- draft -> submitted -> published
+
+Public visibility:
+- Published research is visible publicly
+- Author names are visible publicly (no obfuscation)
+
+================================================================================
+4) FRONTEND (NEXT.JS) RULES
+================================================================================
+Folder conventions (/frontend):
+- app/                => App Router routes
+- components/         => reusable UI + page components
+  - components/layout
+  - components/home
+  - components/ui
+- lib/                => utilities, types, mock data, api client
+  - lib/api/client.ts
+  - lib/types/*.ts
+  - lib/mock/*.ts
+
+Routing rules:
+- Home: /app/page.tsx
+- Search: /app/search/page.tsx using query params
+- Use next/navigation router for client-side navigation
+- Keep pages minimal: compose from components
+
+UI rules:
+- Minimalist, professional (inspired by Kaggle/Scholar/academia)
+- Desktop-first, responsive
+- Accessible:
+  - aria-label for inputs
+  - keyboard navigation
+  - visible focus rings
+- Tailwind only, no heavy UI libraries unless explicitly added later
+- Avoid inline styles; use Tailwind classes
+
+Data rules:
+- Frontend-first development may use mock data in /lib/mock
+- When API is ready, replace mock with typed API calls without changing UI structure
+
+API client rules:
+- Centralize fetch logic in /lib/api/client.ts
+- Typed responses with TypeScript interfaces
+- Attach Authorization header when token exists
+- Handle 401 by redirecting to /login (client-side)
+- Never scatter fetch calls across random files; always use the API client.
+
+Component rules:
+- Prefer Server Components by default, but:
+  - token auth + protected pages likely require Client Components for auth state
+- Mark components "use client" only when required.
+
+================================================================================
+5) BACKEND (LARAVEL API) RULES
+================================================================================
+Folder conventions (/backend):
+- app/Http/Controllers/Api/V1
+- app/Http/Requests
+- app/Http/Resources
+- app/Policies
+- app/Services
+- app/Models
+- routes/api.php with versioning /api/v1/...
+
+API rules:
+- Always version routes: /api/v1/...
+- Return consistent JSON:
+  - { data: ..., meta?: ..., message?: ... }
+- Use API Resources for response shaping (no raw arrays in controllers)
+- Pagination everywhere needed
+
+Auth rules:
+- Use Sanctum personal access tokens (Bearer tokens)
+- Implement:
+  - POST /api/v1/auth/login
+  - POST /api/v1/auth/logout
+  - GET  /api/v1/auth/me
+- DO NOT use session-cookie SPA auth unless explicitly requested later.
+
+Security rules:
+- Validate all inputs via Form Requests
+- Authorize via Policies
+- Use middleware for role restrictions
+- File uploads:
+  - PDFs only (validate mimetypes)
+  - Store in storage/app/private (or a secure disk)
+  - Downloads should be authenticated or use signed URLs
+  - Increment downloads_count safely
+
+Business logic:
+- Controllers stay thin:
+  - parse request
+  - call Service
+  - return Resource
+- Put business rules in Services.
+
+================================================================================
+6) DATABASE & MODELS (CANONICAL)
+================================================================================
+Canonical tables:
+- users: name, email, password, role, institution
+- agencies: name, description, logo
+- research:
+  - title, abstract, keywords(JSON), publication_date(nullable),
+    status(draft/submitted/published), author_id, agency_id(nullable),
+    file_path, views_count, downloads_count
+- categories: name
+- research_category pivot
+
+Relationships:
+- User (author) hasMany Research
+- Research belongsTo User (author)
+- Research belongsTo Agency nullable
+- Research belongsToMany Categories
+
+================================================================================
+7) QUALITY & STYLE REQUIREMENTS
+================================================================================
+General:
+- Write production-quality code only (no pseudo-code)
+- Follow SOLID and separation of concerns
+- Prefer small, composable components/services
+- Avoid "magic" constants; centralize config
+
+Frontend style:
+- TypeScript strict types
+- No any unless unavoidable
+- Prefer named exports for utilities, default exports for React pages
+
+Backend style:
+- PSR-12, strict typing where possible
+- Use enums for roles/status if appropriate (PHP 8.4 compatible approach)
+- Use Laravel best practices for policies, requests, resources
+
+Testing (best effort):
+- Backend: feature tests for auth + public research listing
+- Frontend: keep test scaffolding optional unless requested, but code should be test-friendly
+
+================================================================================
+8) IMPLEMENTATION ORDER (FRONTEND-FIRST)
+================================================================================
+- Build public pages first in Next.js:
+  1) Home (General User Page) matching provided UI
+  2) Search page UI
+  3) Research details page
+  4) Login/Register pages (UI + mock flow)
+- Then integrate with backend APIs when backend endpoints exist.
+
+================================================================================
+9) WHAT TO DO WHEN REQUESTED A CHANGE
+================================================================================
+When asked to implement a feature:
+- Identify whether it belongs to frontend or backend
+- Implement only in the correct project folder
+- Keep changes minimal, consistent with established patterns
+- Update or add types/interfaces as needed
+- If a new route is needed, add placeholder pages/components cleanly
+
+If something is ambiguous:
+- Make the most reasonable assumption and proceed
+- Prefer shipping a working implementation over asking questions
+
+================================================================================
+10) OUTPUT FORMAT RULES (FOR CURSOR/CODEX)
+================================================================================
+When generating code:
+- Provide file paths and full file contents
+- Keep diffs clean; avoid unrelated refactors
+- Do not omit imports
+- Ensure code compiles/runs
+
+Do NOT:
+- Add additional frameworks/libraries not requested
+- Move folders or rename structure without necessity
+- Break UI layout from the provided design intent
+
+================================================================================
+END
+================================================================================
